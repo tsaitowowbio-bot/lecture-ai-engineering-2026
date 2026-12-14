@@ -26,11 +26,20 @@
 
 <!-- 基礎・実装・発展1・発展2の順に進め、できたところまで書いて提出します。 -->
 
-- どこまで進んだか：基礎 / 実装 / 発展1 / 発展2
+- どこまで進んだか：基礎
 - やったこと：
+- TerraformでAWSにチャットアプリをデプロイした。AWSのStudentロールを確認し、Reactのビルド、`terraform validate`、`terraform plan`、`terraform apply`を実行した。
+- Cognitoでログインして公開チャット画面から短い質問を送り、CloudWatch Logsで使用モデルとトークン数、実行時間を確認した。Lambdaの直接呼び出しも行った。ログインしていない状態のAPIにもアクセスした。
 - 基礎の記録（動作・公開範囲・構成・月額試算。実装・発展1・発展2 は下の欄に書きます）：
-- AI ツールを使った箇所と、自分で確かめた範囲：
+  - 動作：`Plan: 36 to add, 0 to change, 0 to destroy.`、`Apply complete! Resources: 36 added, 0 changed, 0 destroyed.`。CloudFrontのサインイン画面が表示された。Cognitoでログイン後、画面から「AIエンジニアリングとは何ですか？短く説明して。」と質問し、回答が返った。2026年12月14日15:18:59（JST）のログでは `us.amazon.nova-lite-v1:0`、入力14・出力100・合計114トークン、Duration 839.60 ms、Billed Duration 840 ms だった。別途Lambdaを直接呼び出した場合もステータスコード200を確認した（入力14、出力139、Duration 3328.49 ms、初回起動のInit Duration 338.29 ms）。
+  - 公開範囲：CloudFrontの画面は公開されているが、質問用のPOST APIはCognito認証が必要。認証なしのAPI呼び出しは実際にHTTP 401だった。自分でサインアップできず、管理者が許可したユーザーだけが利用できる設定だった。
+  - 構成：`terraform state list`でCloudFront（`aws_cloudfront_distribution.website`）、S3（`aws_s3_bucket.website`）、Cognito（`aws_cognito_user_pool.chatbot`）、API Gateway（`aws_api_gateway_rest_api.chatbot`）、Lambda（`aws_lambda_function.chat`）、CloudWatch Logs（`aws_cloudwatch_log_group.chat_lambda`）を確認した。LambdaからBedrockを呼び出し、IAMロールで呼び出し権限を管理する。Terraformのstateは別のS3バケットへ保存した。
+  - 月額試算：100人が1日10回、月20日利用すると仮定して20,000回/月。Nova Liteの単価は入力100万トークン当たり0.06 USD、出力100万トークン当たり0.24 USD。画面からの1回分の観測値（入力14、出力100）で計算すると、20,000×(14×0.06/1,000,000 + 100×0.24/1,000,000) = 0.4968 USD/月（約0.50 USD）（推論のみ、無料枠適用前）。会話履歴や長い回答で増える点、Lambda・API Gateway・CloudFront・S3・CloudWatch Logs等の費用は別にかかる点に注意する。単価の参照：AWS公式 https://aws.amazon.com/bedrock/pricing/ および https://aws.amazon.com/blogs/machine-learning/prompting-for-the-best-price-performance/ 。
+- AI ツールを使った箇所と、自分で確かめた範囲：ChatGPTでCodespaces上のコマンドを実行、ログを整理し、費用を計算した。本人はAWSのSSO認証、CLIアクセス許可、チャット画面へのログインを行った。ChatGPTが画面からの質問と回答を確認した。
 - 気づき・疑問：
+- 画面が公開されることと、APIが公開利用可能になることは別で、実際に401で認証の役割を確認できた。
+- Lambdaは実行時間、モデルはトークン数が料金に関係するため、どこがコストに影響しているか個別に測る必要があると思った。
+- Codespacesを停止しても作成したAWSリソースは残るため、動作確認が終わったら片付けが必要。
 
 ### 実装 の記録
 
